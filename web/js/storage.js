@@ -137,8 +137,8 @@
       seeded.missionsClaimed = Missions.getSummary(missions).claimed;
       seeded.creditsEarned = credits;
       seeded.xpEarned = xp;
-      const sectorPath =
-        sectorId === "A-3" ? ["A-1", "A-2", "A-3"] : sectorId === "A-2" ? ["A-1", "A-2"] : ["A-1"];
+      const sectorIndex = Math.max(0, C.SECTOR_ORDER.indexOf(sectorId));
+      const sectorPath = C.SECTOR_ORDER.slice(0, sectorIndex + 1);
       seeded.sectorsVisited = [];
       for (const id of sectorPath) Achievements.markSector(seeded, id);
       playerStats = Achievements.normalizeStats(seeded);

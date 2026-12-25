@@ -312,10 +312,47 @@
       radius: 40,
       minBand: 1100,
       maxBand: 2200
+    }),
+    lancer: Object.freeze({
+      id: "lancer",
+      name: "Lancer",
+      hull: 420,
+      shield: 320,
+      speed: 62,
+      damage: 36,
+      aggression: 760,
+      attackRange: 600,
+      fireRate: 3.0,
+      credits: 560,
+      xp: 430,
+      color: "#ffd166",
+      coreColor: "#6b4a12",
+      radius: 27,
+      minBand: 900,
+      maxBand: 2150
+    }),
+    warden: Object.freeze({
+      id: "warden",
+      name: "Shard Warden",
+      hull: 5200,
+      shield: 3600,
+      speed: 50,
+      damage: 24,
+      aggression: 1450,
+      attackRange: 520,
+      fireRate: 2.4,
+      credits: 4200,
+      xp: 3200,
+      color: "#7ef7d4",
+      coreColor: "#0d4a44",
+      radius: 46,
+      minBand: 1180,
+      maxBand: 2080,
+      boss: true
     })
   });
 
-  const NPC_ORDER = Object.freeze(["skimmer", "corsair", "sentinel", "viperion", "overlord", "archon"]);
+  const NPC_ORDER = Object.freeze(["skimmer", "corsair", "sentinel", "viperion", "overlord", "archon", "lancer", "warden"]);
 
   const ORE_TYPES = Object.freeze({
     gold: Object.freeze({
@@ -501,10 +538,54 @@
           rewards: Object.freeze({ credits: 4000, xp: 1800, ammo: Object.freeze({ id: "sab", qty: 130 }) })
         })
       ])
+    }),
+    shard: Object.freeze({
+      id: "shard",
+      name: "SHARD BELT",
+      title: "Warden Protocol",
+      tagline: "Hunt the crystal legions of A-4, shatter the Shard Warden, and break the Belt's ancient vault.",
+      accent: "#7ef7d4",
+      missions: Object.freeze([
+        Object.freeze({
+          id: "shard-1",
+          title: "Edge of the Belt",
+          brief: "The jade gate in A-3 opens into the Shard Belt. Cross the threshold and enter sector A-4.",
+          objective: Object.freeze({ type: "jump", to: "A-4", count: 1 }),
+          rewards: Object.freeze({ credits: 2200, xp: 1000, ammo: Object.freeze({ id: "sab", qty: 80 }) })
+        }),
+        Object.freeze({
+          id: "shard-2",
+          title: "Railgun Vanguard",
+          brief: "Lancer frigates guard the crystal lanes of A-4. Break four of them inside the Shard Belt.",
+          objective: Object.freeze({ type: "kill", enemy: "lancer", sector: "A-4", count: 4 }),
+          rewards: Object.freeze({ credits: 2800, xp: 1300, ammo: Object.freeze({ id: "x3", qty: 100 }) })
+        }),
+        Object.freeze({
+          id: "shard-3",
+          title: "Crystal Shell",
+          brief: "The Shard Warden anchors the Belt. Crack its crystal shell, expose the core, and bring it down in A-4.",
+          objective: Object.freeze({ type: "kill", enemy: "warden", sector: "A-4", count: 1 }),
+          rewards: Object.freeze({ credits: 4000, xp: 1800, ammo: Object.freeze({ id: "sab", qty: 130 }) })
+        }),
+        Object.freeze({
+          id: "shard-4",
+          title: "Solarite Tithe",
+          brief: "The Belt's shattered crust bleeds Solarite. Harvest eight nodes to fuel the strike fleet.",
+          objective: Object.freeze({ type: "ore", ore: "solarite", count: 8 }),
+          rewards: Object.freeze({ credits: 3400, xp: 1500, ammo: Object.freeze({ id: "x3", qty: 120 }) })
+        }),
+        Object.freeze({
+          id: "shard-5",
+          title: "Warden's End",
+          brief: "The Warden reforms as long as its core shard survives. Shatter it twice in A-4 to seal the Belt.",
+          objective: Object.freeze({ type: "kill", enemy: "warden", sector: "A-4", count: 2 }),
+          rewards: Object.freeze({ credits: 6500, xp: 3000, ammo: Object.freeze({ id: "sab", qty: 200 }) })
+        })
+      ])
     })
   });
 
-  const MISSION_TRACK_ORDER = Object.freeze(["combat", "salvage", "expedition"]);
+  const MISSION_TRACK_ORDER = Object.freeze(["combat", "salvage", "expedition", "shard"]);
 
   const ORE_ORDER = Object.freeze(["gold", "cyan", "nova", "solarite"]);
 
@@ -596,6 +677,26 @@
       goal: 25,
       reward: { credits: 400, xp: 160 }
     },
+    {
+      id: "lancer_hunter",
+      category: "combat",
+      name: "Lancer Hunter",
+      emblem: "✦",
+      description: "Destroy 10 Lancer railgun frigates.",
+      metric: "lancerKills",
+      goal: 10,
+      reward: { credits: 850, xp: 350, ammo: { id: "x3", qty: 40 } }
+    },
+    {
+      id: "warden_slayer",
+      category: "combat",
+      name: "Warden Slayer",
+      emblem: "❖",
+      description: "Shatter the Shard Warden in the A-4 Shard Belt.",
+      metric: "wardenKills",
+      goal: 1,
+      reward: { credits: 2200, xp: 950, ammo: { id: "sab", qty: 90 }, title: "WARDEN SLAYER" }
+    },
 
     // Salvage
     {
@@ -685,10 +786,20 @@
       category: "exploration",
       name: "Pathfinder",
       emblem: "◎",
-      description: "Visit all three sectors of the network.",
+      description: "Visit three sectors of the network.",
       metric: "sectorsVisited",
       goal: 3,
       reward: { credits: 550, xp: 250 }
+    },
+    {
+      id: "shard_breaker",
+      category: "exploration",
+      name: "Shard Breaker",
+      emblem: "★",
+      description: "Enter the Shard Belt in sector A-4.",
+      metric: "a4Visited",
+      goal: 1,
+      reward: { credits: 900, xp: 400 }
     },
     {
       id: "void_voyager",
@@ -809,9 +920,9 @@
       category: "contracts",
       name: "Contract Master",
       emblem: "★",
-      description: "Claim all 15 contract rewards.",
+      description: "Claim all 20 contract rewards.",
       metric: "missionsClaimed",
-      goal: 15,
+      goal: 20,
       reward: { credits: 3500, xp: 1500, title: "CONTRACT MASTER" }
     }
   ];
@@ -1028,7 +1139,7 @@
       rewardMult: 1.75,
       oreCount: 52,
       oreWeights: { gold: 18, cyan: 22, nova: 34, solarite: 26 },
-      spawnCounts: { sentinel: 6, viperion: 6, overlord: 4, archon: 2 },
+      spawnCounts: { sentinel: 6, viperion: 6, overlord: 4, archon: 2, lancer: 2 },
       palette: {
         bgCenter: "#24101b",
         bgMid: "#140811",
@@ -1058,17 +1169,73 @@
           spawnY: 2400,
           color: "#2bf5d2",
           label: "GATE -> A-2"
+        },
+        {
+          id: "a3-to-a4",
+          x: 4160,
+          y: 2400,
+          targetSector: "A-4",
+          spawnX: 820,
+          spawnY: 2400,
+          color: "#b8ff6e",
+          label: "GATE -> A-4"
         }
       ],
       seed: 912341,
       asteroidCount: 50,
       asteroidMin: 30,
       asteroidMax: 76
+    },
+    "A-4": {
+      id: "A-4",
+      name: "Shard Belt",
+      threat: "EXTREME",
+      threatColor: "#ffb347",
+      hasBase: false,
+      rewardMult: 2.2,
+      oreCount: 58,
+      oreWeights: { gold: 14, cyan: 18, nova: 32, solarite: 36 },
+      spawnCounts: { sentinel: 4, viperion: 5, overlord: 4, lancer: 6, archon: 1, warden: 1 },
+      palette: {
+        bgCenter: "#0c2421",
+        bgMid: "#071714",
+        bgEdge: "#030b0a",
+        grid: "rgba(72, 190, 142, 0.16)",
+        border: "rgba(126, 255, 184, 0.5)",
+        nebulae: [
+          { x: 1200, y: 1300, rx: 800, ry: 560, color: "rgba(28, 188, 136, 0.16)" },
+          { x: 3500, y: 1500, rx: 760, ry: 600, color: "rgba(236, 168, 48, 0.12)" },
+          { x: 2400, y: 2400, rx: 880, ry: 650, color: "rgba(40, 164, 124, 0.12)" },
+          { x: 1400, y: 3600, rx: 740, ry: 540, color: "rgba(90, 210, 180, 0.14)" },
+          { x: 3700, y: 3600, rx: 760, ry: 580, color: "rgba(214, 142, 42, 0.11)" }
+        ],
+        rockLight: "#5f7f78",
+        rockLightAlt: "#75856a",
+        rockMid: "#2a413d",
+        rockDark: "#0f1d1a",
+        rockStroke: "#5a9a88"
+      },
+      gates: [
+        {
+          id: "a4-to-a3",
+          x: 640,
+          y: 2400,
+          targetSector: "A-3",
+          spawnX: 3980,
+          spawnY: 2400,
+          color: "#ff6b52",
+          label: "GATE -> A-3"
+        }
+      ],
+      seed: 558127,
+      asteroidCount: 54,
+      asteroidMin: 30,
+      asteroidMax: 82
     }
   };
 
   const SECTORS = {};
-  const SECTOR_ORDER = Object.freeze(["A-1", "A-2", "A-3"]);
+  const SECTOR_ORDER = Object.freeze(["A-1", "A-2", "A-3", "A-4"]);
   for (const id of SECTOR_ORDER) {
     const d = SECTOR_DEFS[id];
     SECTORS[id] = Object.freeze({

@@ -844,7 +844,7 @@ button:disabled {
 }
 
 .sector-map-strip {
-  width: min(460px, 100%);
+  width: min(560px, 100%);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -945,8 +945,8 @@ button:disabled {
 
 .joystick {
   position: relative;
-  width: clamp(104px, 15vw, 132px);
-  height: clamp(104px, 15vw, 132px);
+  width: clamp(128px, 17vw, 156px);
+  height: clamp(128px, 17vw, 156px);
   border-radius: 50%;
   border: 2px solid rgba(126, 214, 240, 0.34);
   background: radial-gradient(circle, rgba(8, 28, 46, 0.24), rgba(3, 10, 20, 0.56));
@@ -2694,7 +2694,7 @@ button:disabled {
   .fire-btn { right: 84px; width: 54px; height: 54px; }
   .boost-btn { right: 78px; bottom: 72px; width: 46px; height: 46px; }
   .rocket-btn { right: 16px; bottom: 84px; width: 48px; height: 48px; }
-  .joystick { width: 104px; height: 104px; }
+  .joystick { width: 128px; height: 128px; }
 
   .hangar-eyebrow { display: none; }
   .hangar-head { padding-top: max(6px, env(safe-area-inset-top)); padding-bottom: 6px; }

@@ -10,7 +10,9 @@
     sentinel: Object.freeze(["Sentinel", "Sentinels"]),
     viperion: Object.freeze(["Viperion", "Viperions"]),
     overlord: Object.freeze(["Overlord", "Overlords"]),
-    archon: Object.freeze(["Archon", "Archons"])
+    archon: Object.freeze(["Archon", "Archons"]),
+    lancer: Object.freeze(["Lancer", "Lancers"]),
+    warden: Object.freeze(["Shard Warden", "Shard Wardens"])
   });
 
   const ORE_LABELS = Object.freeze({

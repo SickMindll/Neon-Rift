@@ -395,7 +395,8 @@
         ctx.clearRect(0, 0, cv.width, cv.height);
         ctx.save();
         ctx.translate(cv.width / 2, cv.height / 2 + 2);
-        Renderer.drawShipSprite(ctx, id, { scale: 0.96, thrust: 0.55, boost: false, time: 0.4, flash: 0 });
+        const previewScale = id === "titan" ? 0.84 : id === "vanguard" ? 0.92 : 0.96;
+        Renderer.drawShipSprite(ctx, id, { scale: previewScale, thrust: 0.55, boost: false, time: 0.4, flash: 0 });
         ctx.restore();
       });
     } else if (hangarTab === "upgrades") {

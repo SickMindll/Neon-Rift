@@ -95,6 +95,7 @@
         ores: [],
         cargoBoxes: [],
         beams: [],
+        telegraphs: [],
         rockets: [],
         particles: [],
         shockwaves: [],
@@ -263,7 +264,19 @@
         hitFlash: 0,
         strafeDir: Math.random() < 0.5 ? -1 : 1
       };
+      if (t.boss) {
+        npc.isBoss = true;
+        npc.phase = 1;
+        npc.phaseFlash = 0;
+        npc.salvoClock = rand(4.6, 6.6);
+        npc.summonClock = rand(6.5, 9.5);
+        npc.fireClock = rand(1.4, 2.2);
+      }
       this.state.enemies.push(npc);
+      if (t.boss && this.state.mode === "playing") {
+        this.toast(`WARNING · ${t.name.toUpperCase()} SIGNATURE DETECTED`, "danger");
+        this.haptic(55);
+      }
       return npc;
     }
 
@@ -308,6 +321,7 @@
       this.state.ores.length = 0;
       this.state.cargoBoxes.length = 0;
       this.state.beams.length = 0;
+      this.state.telegraphs.length = 0;
       this.state.rockets.length = 0;
       this.state.particles.length = 0;
       this.state.shockwaves.length = 0;
@@ -353,7 +367,8 @@
       this.emitShockwave(gate.spawnX, gate.spawnY, 16, 120, gate.color, 0.55);
       Audio.jumpWarp();
       this.haptic(45);
-      this.toast(`SECTOR ${nextSector.id} · ${nextSector.name.toUpperCase()}`, nextSector.threat === "HIGH" ? "danger" : "cyan");
+      const dangerSector = nextSector.threat === "HIGH" || nextSector.threat === "EXTREME";
+      this.toast(`SECTOR ${nextSector.id} · ${nextSector.name.toUpperCase()}`, dangerSector ? "danger" : "cyan");
       Achievements.recordJump(this.state.career, nextSector.id);
       this.trackMissionEvent({ type: "jump", to: nextSector.id });
       this.refreshAchievements();
@@ -888,7 +903,12 @@
     applyDamageToEnemy(e, rawDmg, isRocket, beamColor) {
       e.lastHit = this.state.time;
       e.hitFlash = 0.1;
-      let remain = rawDmg;
+      let dmg = Math.max(1, Math.round(rawDmg));
+      if (e.isBoss) {
+        if ((e.phase || 1) <= 1) dmg = Math.max(1, Math.round(dmg * 0.8));
+        else if (e.phase === 2) dmg = Math.max(1, Math.round(dmg * 1.15));
+      }
+      let remain = dmg;
       const shieldAbsorb = Math.min(e.shield, remain * (isRocket ? 0.65 : 1));
       e.shield -= shieldAbsorb;
       remain -= shieldAbsorb;
@@ -896,10 +916,144 @@
 
       const fxColor = isRocket ? "#ffb84a" : beamColor || "#7ff0ff";
       this.emitParticles(e.x, e.y, isRocket ? 14 : 5, fxColor, 40, isRocket ? 180 : 120, 0.32, isRocket ? 3.5 : 2.4);
-      this.emitFloater(e.x, e.y - e.type.radius, `-${rawDmg}`, isRocket ? "#ffd66b" : fxColor);
+      this.emitFloater(e.x, e.y - e.type.radius, `-${dmg}`, isBoss ? (e.phase >= 2 ? "#ffd166" : "#9ffbe6") : isRocket ? "#ffd66b" : fxColor);
 
+      if (e.isBoss && e.hull > 0) {
+        this.updateBossPhase(e);
+      }
       if (e.hull <= 0) {
         this.destroyEnemy(e);
+      }
+    }
+
+    updateBossPhase(e) {
+      const ratio = e.maxHull > 0 ? e.hull / e.maxHull : 1;
+      const nextPhase = ratio <= 0.33 ? 3 : ratio <= 0.66 ? 2 : 1;
+      if (nextPhase <= (e.phase || 1)) return;
+      e.phase = nextPhase;
+      e.phaseFlash = 0.6;
+      const label = nextPhase === 2 ? "CORE EXPOSED" : "SHARD STORM";
+      this.emitShockwave(e.x, e.y, 24, nextPhase === 2 ? 210 : 260, nextPhase === 2 ? "#ffcf66" : "#ff7b5c", 0.9);
+      this.emitParticles(e.x, e.y, nextPhase === 2 ? 36 : 52, "#9ffbe6", 60, 320, 0.95, 4.4);
+      this.emitParticles(e.x, e.y, 24, nextPhase === 2 ? "#ffd166" : "#ff8a5c", 50, 260, 0.85, 3.8);
+      Audio.explosion(true);
+      this.haptic(75);
+      this.toast(`SHARD WARDEN · PHASE ${nextPhase} · ${label}`, "danger");
+      if (nextPhase === 2) {
+        e.shield = 0;
+        e.salvoClock = Math.min(e.salvoClock, 1.6);
+      } else {
+        e.shield = 0;
+        e.salvoClock = Math.min(e.salvoClock, 1.1);
+        e.summonClock = Math.min(e.summonClock, 1.6);
+        this.spawnWardenAdds(e, 3);
+      }
+      this.notifyHud();
+    }
+
+    spawnWardenAdds(e, count) {
+      const sector = this.getCurrentSector();
+      if (!sector || sector.id !== "A-4") return;
+      const room = Math.max(0, 16 - this.state.enemies.length);
+      const total = Math.min(count, room);
+      for (let i = 0; i < total; i++) {
+        const typeId = i % 2 === 0 ? "viperion" : "sentinel";
+        const t = C.NPC_TYPES[typeId];
+        if (!t) continue;
+        const a = rand(0, Math.PI * 2);
+        const r = rand(80, 140);
+        const x = clamp(e.x + Math.cos(a) * r, 90, C.WORLD.width - 90);
+        const y = clamp(e.y + Math.sin(a) * r, 90, C.WORLD.height - 90);
+        this.state.enemies.push({
+          id: ++this.npcSerial,
+          type: t,
+          x,
+          y,
+          tx: e.x,
+          ty: e.y,
+          angle: a,
+          hull: Math.round(t.hull * 0.7),
+          maxHull: Math.round(t.hull * 0.7),
+          shield: Math.round(t.shield * 0.7),
+          maxShield: Math.round(t.shield * 0.7),
+          fireClock: rand(0.8, 1.6),
+          lastHit: -99,
+          hitFlash: 0,
+          strafeDir: Math.random() < 0.5 ? -1 : 1,
+          shardling: true
+        });
+      }
+      this.emitParticles(e.x, e.y, 26, "#9ffbe6", 70, 280, 0.75, 3.6);
+      this.emitShockwave(e.x, e.y, 18, 150, "#7ef7d4", 0.6);
+      this.toast("SHARD WARDEN · SHARDS SPLIT", "danger");
+    }
+
+    fireWardenBossAttack(e, p) {
+      const phase = e.phase || 1;
+      e.fireClock = phase >= 3 ? 1.6 : phase === 2 ? 2.0 : e.type.fireRate;
+      const dx = p.x - e.x;
+      const dy = p.y - e.y;
+      const d = Math.max(1, Math.hypot(dx, dy));
+      const px = -dy / d;
+      const py = dx / d;
+      const sides = phase === 1 ? [0] : phase === 2 ? [-1, 0, 1] : [-1.5, -0.5, 0.5, 1.5];
+      const spacing = phase >= 3 ? 34 : 28;
+      for (const side of sides) {
+        const tx = p.x + px * side * spacing;
+        const ty = p.y + py * side * spacing;
+        this.state.beams.push({
+          x1: e.x,
+          y1: e.y,
+          x2: tx,
+          y2: ty,
+          color: phase >= 3 ? "#ff8a5c" : e.type.color,
+          width: side === 0 ? 3.8 : 2.2,
+          life: 0.16,
+          maxLife: 0.16
+        });
+      }
+      Audio.enemyLaser();
+      this.damagePlayer(e.type.damage + (phase >= 2 ? 4 : 0) + (phase >= 3 ? 2 : 0));
+    }
+
+    queueWardenSalvo(e, p, phase) {
+      const baseAngle = Math.atan2(p.y - e.y, p.x - e.x);
+      const range = 760;
+      const offsets = phase >= 3 ? [-0.22, 0, 0.22] : phase === 2 ? [-0.1, 0.1] : [0];
+      for (const off of offsets) {
+        const a = baseAngle + off;
+        this.state.telegraphs.push({
+          x1: e.x,
+          y1: e.y,
+          x2: e.x + Math.cos(a) * range,
+          y2: e.y + Math.sin(a) * range,
+          width: phase >= 3 ? 5.0 : phase === 2 ? 5.6 : 5.2,
+          color: phase >= 3 ? "#ff8a5c" : phase === 2 ? "#ffd166" : "#7ef7d4",
+          life: 0.95,
+          maxLife: 0.95,
+          damage: phase >= 3 ? 20 : phase === 2 ? 26 : 18
+        });
+      }
+      this.emitFloater(e.x, e.y - e.type.radius - 16, "RAIL SALVO CHARGING", phase >= 2 ? "#ffd166" : "#9ffbe6");
+      Audio.gateReady();
+    }
+
+    resolveWardenRail(tg) {
+      const p = this.state.player;
+      if (!p || p.dead) return;
+      const vx = tg.x2 - tg.x1;
+      const vy = tg.y2 - tg.y1;
+      const len2 = vx * vx + vy * vy;
+      if (len2 <= 0.0001) return;
+      const t = clamp(((p.x - tg.x1) * vx + (p.y - tg.y1) * vy) / len2, 0, 1);
+      const cx = tg.x1 + vx * t;
+      const cy = tg.y1 + vy * t;
+      const d = dist(p.x, p.y, cx, cy);
+      const radius = Math.max(18, (tg.width || 5) * 3.2 + this.state.stats.ship.radius * 0.5);
+      this.emitParticles(cx, cy, 8, tg.color, 30, 140, 0.35, 2.8);
+      if (d <= radius) {
+        this.emitShockwave(p.x, p.y, 8, 56, tg.color, 0.35);
+        this.damagePlayer(tg.damage || 18);
       }
     }
 
@@ -914,28 +1068,41 @@
 
       const sector = this.getCurrentSector();
       const mult = sector.rewardMult;
-      const large = e.type.id === "sentinel" || e.type.id === "overlord" || e.type.id === "archon";
-      this.emitParticles(e.x, e.y, large ? 36 : 20, e.type.color, 40, large ? 260 : 180, large ? 0.9 : 0.6, large ? 4.8 : 3.2);
-      this.emitParticles(e.x, e.y, 12, "#fff0a8", 30, 140, 0.45, 3);
-      this.emitShockwave(e.x, e.y, 10, e.type.radius * 3.2, e.type.color, 0.55);
+      const isBoss = !!e.isBoss;
+      const large = isBoss || e.type.id === "sentinel" || e.type.id === "overlord" || e.type.id === "archon" || e.type.id === "lancer";
+      if (isBoss) {
+        this.emitParticles(e.x, e.y, 78, e.type.color, 50, 430, 1.3, 6.4);
+        this.emitParticles(e.x, e.y, 36, "#fff0a8", 50, 320, 0.85, 4.2);
+        this.emitParticles(e.x, e.y, 28, "#ff9a66", 40, 280, 0.9, 3.8);
+        this.emitShockwave(e.x, e.y, 18, 330, "#9ffbe6", 0.95);
+        this.emitShockwave(e.x, e.y, 8, 220, "#ffd166", 0.75);
+      } else {
+        this.emitParticles(e.x, e.y, large ? 36 : 20, e.type.color, 40, large ? 260 : 180, large ? 0.9 : 0.6, large ? 4.8 : 3.2);
+        this.emitParticles(e.x, e.y, 12, "#fff0a8", 30, 140, 0.45, 3);
+        this.emitShockwave(e.x, e.y, 10, e.type.radius * 3.2, e.type.color, 0.55);
+      }
 
       Audio.explosion(large);
-      this.haptic(large ? 58 : 28);
+      this.haptic(isBoss ? 120 : large ? 58 : 28);
 
       const cr = Math.round(e.type.credits * mult);
       const xp = Math.round(e.type.xp * mult);
       this.state.kills += 1;
       Achievements.recordKill(this.state.career, e.type.id);
       this.addRewards(cr, xp);
-      this.toast(`${e.type.name.toUpperCase()} +${cr} CR · +${xp} XP`, "gold");
+      this.toast(isBoss ? `${e.type.name.toUpperCase()} SHATTERED · +${cr} CR · +${xp} XP` : `${e.type.name.toUpperCase()} +${cr} CR · +${xp} XP`, "gold");
       this.trackMissionEvent({ type: "kill", enemy: e.type.id, sector: this.state.sectorId });
       this.refreshAchievements();
 
       const dropCr = Math.round(cr * rand(0.35, 0.62));
       const dropXp = Math.round(xp * rand(0.2, 0.38));
       let bonusAmmo = null;
-      if (e.type.id === "archon") {
+      if (e.type.id === "warden") {
+        bonusAmmo = { id: "sab", qty: 110 };
+      } else if (e.type.id === "archon") {
         bonusAmmo = { id: "x3", qty: 55 };
+      } else if (e.type.id === "lancer") {
+        bonusAmmo = { id: "x3", qty: 22 };
       } else if (e.type.id === "overlord") {
         bonusAmmo = { id: Math.random() < 0.55 ? "x3" : "sab", qty: 28 };
       } else if (e.type.id === "sentinel" || e.type.id === "viperion") {
@@ -946,8 +1113,17 @@
         bonusAmmo = { id: "x2", qty: 12 };
       }
       this.spawnCargo(e.x + rand(-24, 24), e.y + rand(-24, 24), dropCr, dropXp, bonusAmmo);
+      if (isBoss) {
+        this.spawnCargo(e.x + rand(-60, 60), e.y + rand(-60, 60), Math.round(cr * 0.45), Math.round(xp * 0.3), { id: "x3", qty: 70 });
+        this.spawnCargo(e.x + rand(-60, 60), e.y + rand(-60, 60), Math.round(cr * 0.3), Math.round(xp * 0.2), { id: "sab", qty: 45 });
+      }
 
-      if (e.type.id === "overlord") {
+      if (e.type.id === "warden") {
+        for (let i = 0; i < 2; i++) this.spawnOre("solarite", e.x, e.y);
+        for (let i = 0; i < 2; i++) this.spawnOre("nova", e.x, e.y);
+      } else if (e.type.id === "lancer") {
+        this.spawnOre("nova", e.x, e.y);
+      } else if (e.type.id === "overlord") {
         this.spawnOre("nova", e.x, e.y);
         this.spawnOre("nova", e.x, e.y);
       } else if (e.type.id === "archon") {
@@ -959,13 +1135,26 @@
       // Guard respawn timer by sectorEpoch so changing sectors never leaks cross-sector spawns.
       const epoch = this.sectorEpoch;
       const typeId = e.type.id;
-      const targetCount = sector.spawnCounts[typeId] || 0;
-      setTimeout(() => {
-        if (this.sectorEpoch !== epoch) return;
-        if (this.state.enemies.filter((n) => n.type.id === typeId).length < targetCount) {
-          this.spawnNpc(typeId, true);
-        }
-      }, 3400);
+      if (isBoss) {
+        setTimeout(() => {
+          if (this.sectorEpoch !== epoch) return;
+          if (this.state.sectorId !== "A-4") return;
+          if (this.state.enemies.some((n) => n.isBoss)) return;
+          const boss = this.spawnNpc("warden", true);
+          if (boss && this.state.mode === "playing") {
+            this.toast("SHARD WARDEN REFORMED · PHASE 1", "danger");
+            this.haptic(50);
+          }
+        }, 12000);
+      } else {
+        const targetCount = sector.spawnCounts[typeId] || 0;
+        setTimeout(() => {
+          if (this.sectorEpoch !== epoch) return;
+          if (this.state.enemies.filter((n) => n.type.id === typeId).length < targetCount) {
+            this.spawnNpc(typeId, true);
+          }
+        }, 3400);
+      }
       this.notifyHud();
     }
 
@@ -1277,8 +1466,9 @@
 
       for (const e of s.enemies) {
         e.hitFlash = Math.max(0, e.hitFlash - dt);
-        if (s.time - e.lastHit > 5.0 && e.shield < e.maxShield) {
-          e.shield = Math.min(e.maxShield, e.shield + e.maxShield * 0.04 * dt);
+        if (e.isBoss) e.phaseFlash = Math.max(0, (e.phaseFlash || 0) - dt);
+        if (s.time - e.lastHit > 5.0 && e.shield < e.maxShield && !(e.isBoss && e.phase >= 2)) {
+          e.shield = Math.min(e.maxShield, e.shield + e.maxShield * (e.isBoss ? 0.055 : 0.04) * dt);
         }
         e.fireClock -= dt;
         const dToP = dist(e.x, e.y, p.x, p.y);
@@ -1300,19 +1490,38 @@
           e.angle += angleDiff(Math.atan2(toPY, toPX), e.angle) * Math.min(1, dt * 6);
 
           if (dToP <= e.type.attackRange && e.fireClock <= 0) {
-            e.fireClock = e.type.fireRate;
-            this.state.beams.push({
-              x1: e.x,
-              y1: e.y,
-              x2: p.x + rand(-6, 6),
-              y2: p.y + rand(-6, 6),
-              color: e.type.color,
-              width: e.type.id === "archon" ? 3.2 : e.type.id === "overlord" ? 2.6 : 1.7,
-              life: 0.14,
-              maxLife: 0.14
-            });
-            Audio.enemyLaser();
-            this.damagePlayer(e.type.damage);
+            if (e.isBoss) {
+              this.fireWardenBossAttack(e, p);
+            } else {
+              e.fireClock = e.type.fireRate;
+              this.state.beams.push({
+                x1: e.x,
+                y1: e.y,
+                x2: p.x + rand(-6, 6),
+                y2: p.y + rand(-6, 6),
+                color: e.type.color,
+                width: e.type.id === "archon" ? 3.2 : e.type.id === "lancer" ? 3.0 : e.type.id === "overlord" ? 2.6 : 1.7,
+                life: 0.14,
+                maxLife: 0.14
+              });
+              Audio.enemyLaser();
+              this.damagePlayer(e.type.damage);
+            }
+          }
+          if (e.isBoss) {
+            e.salvoClock = (e.salvoClock == null ? 4.6 : e.salvoClock) - dt;
+            if (e.salvoClock <= 0) {
+              const phase = e.phase || 1;
+              e.salvoClock = phase >= 3 ? 4.6 : phase === 2 ? 6.0 : 8.5;
+              this.queueWardenSalvo(e, p, phase);
+            }
+            if ((e.phase || 1) >= 3) {
+              e.summonClock = (e.summonClock == null ? 7 : e.summonClock) - dt;
+              if (e.summonClock <= 0) {
+                e.summonClock = 9.5;
+                this.spawnWardenAdds(e, 2);
+              }
+            }
           }
         } else {
           const dDest = dist(e.x, e.y, e.tx, e.ty);
@@ -1330,8 +1539,9 @@
           e.angle += angleDiff(Math.atan2(dy, dx), e.angle) * Math.min(1, dt * 4);
         }
 
-        e.x = clamp(e.x + dx * e.type.speed * dt, 70, C.WORLD.width - 70);
-        e.y = clamp(e.y + dy * e.type.speed * dt, 70, C.WORLD.height - 70);
+        const moveMult = e.isBoss ? ((e.phase || 1) >= 3 ? 1.3 : e.phase === 2 ? 1.14 : 0.92) : 1;
+        e.x = clamp(e.x + dx * e.type.speed * moveMult * dt, 70, C.WORLD.width - 70);
+        e.y = clamp(e.y + dy * e.type.speed * moveMult * dt, 70, C.WORLD.height - 70);
 
         if (sector.hasBase) {
           const dBase = dist(e.x, e.y, C.WORLD.baseX, C.WORLD.baseY);
@@ -1448,6 +1658,24 @@
         }
       }
 
+      for (let i = s.telegraphs.length - 1; i >= 0; i--) {
+        const tg = s.telegraphs[i];
+        tg.life -= dt;
+        if (tg.life <= 0) {
+          s.telegraphs.splice(i, 1);
+          s.beams.push({
+            x1: tg.x1,
+            y1: tg.y1,
+            x2: tg.x2,
+            y2: tg.y2,
+            color: tg.color,
+            width: tg.width,
+            life: 0.24,
+            maxLife: 0.24
+          });
+          this.resolveWardenRail(tg);
+        }
+      }
       for (let i = s.beams.length - 1; i >= 0; i--) {
         s.beams[i].life -= dt;
         if (s.beams[i].life <= 0) s.beams.splice(i, 1);
