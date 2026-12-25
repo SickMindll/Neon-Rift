@@ -1,1 +1,10 @@
 .gemini/
+.keystore/
+build/
+dist/
+*.apk
+*.idsig
+.gradle/
+local.properties
+/orbitstrike-android/
+/orbitstrike-next/
