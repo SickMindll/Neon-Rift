@@ -239,7 +239,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String getAppVersion() {
-            return "1.2.0";
+            return "1.4.0";
         }
     }
 }

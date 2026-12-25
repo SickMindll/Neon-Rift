@@ -16,7 +16,7 @@ if [ ! -f "$SDK_JAR" ]; then
   exit 1
 fi
 
-for tool in aapt2 javac d8 apksigner keytool python3; do
+for tool in aapt2 javac d8 apksigner keytool python3 zip; do
   if ! command -v "$tool" >/dev/null 2>&1; then
     echo "ERROR: Required tool '$tool' is missing." >&2
     exit 1
